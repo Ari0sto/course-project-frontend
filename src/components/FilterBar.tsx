@@ -73,9 +73,9 @@ export default function FilterBar({
         
         <Grid size={{ xs: 12, md: 3 }}>
           <TextField select fullWidth label="Сортування" value={sortBy} onChange={handleSortChange} size="small">
-            <MenuItem value="cheap">Найдешевші</MenuItem>
-            <MenuItem value="expensive">Найдорожчі</MenuItem>
-            <MenuItem value="newest">Найновіші</MenuItem>
+            <MenuItem value="price_asc">Найдешевші</MenuItem>
+            <MenuItem value="price_desc">Найдорожчі</MenuItem>
+            <MenuItem value="year_desc">Найновіші</MenuItem>
           </TextField>
         </Grid>
         

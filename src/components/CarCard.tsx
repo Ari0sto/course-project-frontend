@@ -1,5 +1,5 @@
 import { 
-  Card, CardMedia, CardContent, Typography, Grid, Stack, Divider, Box, IconButton 
+  Card, CardMedia, CardContent, Typography, Grid, Stack, Divider, Box, IconButton
 } from '@mui/material';
 import BalanceIcon from '@mui/icons-material/Balance';
 import FavoriteIcon from '@mui/icons-material/Favorite'; 
@@ -9,8 +9,12 @@ import LocalGasStationIcon from '@mui/icons-material/LocalGasStation';
 import SettingsIcon from '@mui/icons-material/Settings';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import DeleteIcon from '@mui/icons-material/Delete';
 
 import type { CarData } from '../types';
+
+import { useContext } from 'react';
+import { AuthContext } from '../context/AuthContext';
 
 interface CarCardProps {
   car: CarData;
@@ -18,21 +22,40 @@ interface CarCardProps {
   isCompared: boolean;
   onToggleFavorite: (id: number) => void;
   onToggleCompare: (id: number) => void;
+  onDelete: (id: number) => void;
 }
 
-export default function CarCard({ car, isFavorite, isCompared, onToggleFavorite, onToggleCompare }: CarCardProps) {
+export default function CarCard({ car, isFavorite, isCompared, onToggleFavorite, onToggleCompare, onDelete }: CarCardProps) {
+  const { user } = useContext(AuthContext);
+  
   return (
     <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column', transition: '0.3s', '&:hover': { transform: 'translateY(-5px)', boxShadow: '0 8px 24px rgba(255, 107, 0, 0.2)' } }}>
+      
+      {/* Блок с картинкой и иконками поверх нее */}
       <Box sx={{ position: 'relative' }}>
+        {/* КНОПКА УДАЛЕНИЯ ТОЛЬКО ДЛЯ АДМИНА */}
+        {user?.role === 'Admin' && (
+          <IconButton 
+            onClick={() => onDelete(car.id)} 
+            sx={{ position: 'absolute', bottom: 8, right: 8, backgroundColor: 'rgba(211, 47, 47, 0.8)', '&:hover': { backgroundColor: 'error.main' } }}
+          >
+            <DeleteIcon fontSize="small" sx={{ color: 'white' }} />
+          </IconButton>
+        )}
         <CardMedia component="img" height="220" image={car.photoUrl} alt={car.markName} sx={{ objectFit: 'cover' }} />
-        
-        <IconButton onClick={() => onToggleCompare(car.id)} sx={{ position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(0,0,0,0.6)', '&:hover': { backgroundColor: 'primary.main' } }}>
-          <BalanceIcon fontSize="small" sx={{ color: isCompared ? 'primary.main' : 'white' }}/>
-        </IconButton>
-        
-        <IconButton onClick={() => onToggleFavorite(car.id)} sx={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', '&:hover': { backgroundColor: 'primary.main' } }}>
-          {isFavorite ? <FavoriteIcon fontSize="small" sx={{ color: 'primary.main' }} /> : <FavoriteBorderIcon fontSize="small" sx={{ color: 'white' }} />}
-        </IconButton>
+
+        {/* ПОКАЗЫВАЕМ ИКОНКИ ТОЛЬКО ЕСЛИ ПОЛЬЗОВАТЕЛЬ АВТОРИЗОВАН */}
+        {user && (
+          <>
+            <IconButton onClick={() => onToggleCompare(car.id)} sx={{ position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(0,0,0,0.6)', '&:hover': { backgroundColor: 'primary.main' } }}>
+              <BalanceIcon fontSize="small" sx={{ color: isCompared ? 'primary.main' : 'white' }}/>
+            </IconButton>
+            
+            <IconButton onClick={() => onToggleFavorite(car.id)} sx={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', '&:hover': { backgroundColor: 'primary.main' } }}>
+              {isFavorite ? <FavoriteIcon fontSize="small" sx={{ color: 'primary.main' }} /> : <FavoriteBorderIcon fontSize="small" sx={{ color: 'white' }} />}
+            </IconButton>
+          </>
+        )}
       </Box>
 
       <CardContent sx={{ flexGrow: 1, p: 3 }}>
