@@ -5,6 +5,7 @@ import { jwtDecode } from 'jwt-decode';
 interface User {
     email: string;
     role: string;
+    avatarUrl: string;
 }
 
 // Описание того, что будет доступно всему приложению
@@ -38,6 +39,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 setUser({
                     email: decoded.email || decoded[emailKey] || '',
                     role: decoded.role || decoded[roleKey] || 'User',
+                    avatarUrl: decoded.AvatarUrl || '',
                 });
                 
                 // Сохраняем токен, чтобы не разлогинило при обновлении страницы

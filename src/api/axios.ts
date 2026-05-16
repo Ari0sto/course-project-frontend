@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const BASE_URL = 'https://PromoStudent.smarterasp.net/api'; // !!!
+const BASE_URL = 'http://carshub-api-env.eba-6hsmym6t.eu-central-1.elasticbeanstalk.com/api';
 
 const api = axios.create({
     baseURL: BASE_URL,

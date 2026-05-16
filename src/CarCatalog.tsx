@@ -154,9 +154,18 @@ export default function CarCatalog() {
       try {
         if (openFavModal) {
             if (favorites.length > 0) {
-                const favPromises = favorites.map(id => api.get(`/cars/${id}`));
+                // 1. Добавлено .catch(() => null), чтобы ошибка одной машины (404) не ломала весь Promise.all
+                const favPromises = favorites.map(id => api.get(`/cars/${id}`).catch(() => null));
                 const favResponses = await Promise.all(favPromises);
-                setFavCarsData(favResponses.map((res: any) => res.data));
+                
+                // 2. фильтр пустых (null) ответов
+                const validCars = favResponses.filter(res => res !== null).map((res: any) => res.data);
+                setFavCarsData(validCars);
+
+                // 3. Авто-очистка: если найдены "мертвые" ID, удаляем их из стейта и LocalStorage
+                if (validCars.length !== favorites.length) {
+                    setFavorites(validCars.map((c: any) => c.id));
+                }
             } else {
                 setFavCarsData([]); 
             }
@@ -164,14 +173,22 @@ export default function CarCatalog() {
         
         if (openCompModal) {
             if (compare.length > 0) {
-                const compPromises = compare.map(id => api.get(`/cars/${id}`));
+                const compPromises = compare.map(id => api.get(`/cars/${id}`).catch(() => null));
                 const compResponses = await Promise.all(compPromises);
-                setCompCarsData(compResponses.map((res: any) => res.data));
+                
+                const validCars = compResponses.filter(res => res !== null).map((res: any) => res.data);
+                setCompCarsData(validCars);
+
+                if (validCars.length !== compare.length) {
+                    setCompare(validCars.map((c: any) => c.id));
+                }
             } else {
                 setCompCarsData([]); 
             }
         }
-      } catch(e) { console.error(e) }
+      } catch(e) { 
+        console.error("Помилка завантаження даних модалок:", e); 
+      }
     };
     
     fetchModalsData();

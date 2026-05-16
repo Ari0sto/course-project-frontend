@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Box, Typography, Button, TextField, InputAdornment } from '@mui/material';
+import { Box, Typography, Button, TextField, InputAdornment, Avatar} from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 
 // 1. Импорт контекст
@@ -57,10 +57,18 @@ export default function Header({ searchQuery, onSearchChange, onOpenAuthModal, o
         <Box sx={{ display: 'flex', justifyContent: { xs: 'center', md: 'flex-end' }, alignItems: 'center', gap: 2 }}>
           {user ? (
             <>
+              {/* Круглая аватарка пользователя */}
+              <Avatar 
+                src={user.avatarUrl || undefined} 
+                sx={{ bgcolor: 'primary.main', width: 36, height: 36, fontWeight: 'bold' }}
+              >
+                {!user.avatarUrl && user.email.charAt(0).toUpperCase()}
+              </Avatar>
+
               {/* Информация о пользователе (скрыто на мобилках для экономии места) */}
               <Box sx={{ textAlign: 'right', display: { xs: 'none', lg: 'block' } }}>
                 <Typography variant="body2" color="text.secondary" fontWeight="bold">
-                  {user.email}
+                  {user.email.split('@')[0]}
                 </Typography>
                 <Typography variant="caption" color="primary">
                   Роль: {user.role}

@@ -1,18 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogTitle, DialogContent, Box, Tab, Tabs, Typography, TextField, Button, Grid, Alert } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, Box, Tab, Tabs, Typography, TextField, Button, Grid, Alert, Stack } from '@mui/material';
+import PhotoCamera from '@mui/icons-material/PhotoCamera';
 import api from '../api/axios';
 
 export default function AdminModal({ open, onClose }: { open: boolean, onClose: () => void }) {
   const [tabIndex, setTabIndex] = useState(0);
   const [logs, setLogs] = useState<any[]>([]);
-  
-  // Состояния для уведомлений
   const [message, setMessage] = useState({ text: '', type: 'info' });
 
-  // Стейт для новой машины
+  // 1. Стейт для файла
+  const [carImage, setCarImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
   const [newCar, setNewCar] = useState({
     markName: '', modelName: '', year: 2020, priceUSD: '', 
-    mileage: '', photoUrl: '', city: '', transmission: 'Автомат', 
+    mileage: '', city: '', transmission: 'Автомат', 
     fuelAndVolume: 'Бензин', drive: 'Передній'
   });
 
@@ -24,28 +26,55 @@ export default function AdminModal({ open, onClose }: { open: boolean, onClose: 
     }
   }, [tabIndex, open]);
 
+  // 2. Обработчик выбора файла
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setCarImage(file);
+      setImagePreview(URL.createObjectURL(file)); // Создание временной ссылки для предпросмотра картинки
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setNewCar({ ...newCar, [e.target.name]: e.target.value });
   };
 
   const handleCreateCar = async () => {
     setMessage({ text: '', type: 'info' });
-    try {
-      // Подготавливаем данные (преобразуем строки в числа там, где нужно)
-      const carData = {
-        ...newCar,
-        year: Number(newCar.year),
-        priceUSD: Number(newCar.priceUSD),
-        priceUAH: Number(newCar.priceUSD) * 40, // Примерная конвертация
-        mileage: Number(newCar.mileage),
-        vinVerified: true // Пусть админские тачки будут проверенными
-      };
+    
+    if (!carImage) {
+      setMessage({ text: 'Будь ласка, завантажте фото автомобіля', type: 'error' });
+      return;
+    }
 
-      await api.post('/cars', carData);
+    try {
+      // 3. FormData для отправки файла + данных
+      const formData = new FormData();
+      formData.append('markName', newCar.markName);
+      formData.append('modelName', newCar.modelName);
+      formData.append('year', newCar.year.toString());
+      formData.append('priceUSD', newCar.priceUSD);
+      formData.append('priceUAH', (Number(newCar.priceUSD) * 40).toString());
+      formData.append('mileage', newCar.mileage);
+      formData.append('city', newCar.city);
+      formData.append('transmission', newCar.transmission);
+      formData.append('fuelAndVolume', newCar.fuelAndVolume);
+      formData.append('drive', newCar.drive);
+      formData.append('vinVerified', 'true');
+      
+      // Добавление файла в FormData
+      formData.append('imageFile', carImage); 
+
+      await api.post('/cars', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+
       setMessage({ text: 'Авто успішно додано!', type: 'success' });
       
-      // Очищаем форму после успеха
-      setNewCar({ markName: '', modelName: '', year: 2020, priceUSD: '', mileage: '', photoUrl: '', city: '', transmission: 'Автомат', fuelAndVolume: 'Бензин', drive: 'Передній' });
+      // Очистка формы после успешного добавления
+      setNewCar({ markName: '', modelName: '', year: 2020, priceUSD: '', mileage: '', city: '', transmission: 'Автомат', fuelAndVolume: 'Бензин', drive: 'Передній' });
+      setCarImage(null);
+      setImagePreview(null);
     } catch (err: any) {
       setMessage({ text: 'Помилка при додаванні: ' + (err.response?.data || err.message), type: 'error' });
     }
@@ -53,38 +82,64 @@ export default function AdminModal({ open, onClose }: { open: boolean, onClose: 
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ bgcolor: '#1E1E1E', borderBottom: '1px solid #FF6B00' }}>
+      <DialogTitle sx={{ bgcolor: '#1E1E1E', borderBottom: '1px solid #FF6B00', color: 'white' }}>
         Панель Адміністратора
       </DialogTitle>
       
       <Box sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: '#121212' }}>
         <Tabs value={tabIndex} onChange={(_e, val) => setTabIndex(val)} textColor="primary" indicatorColor="primary">
-          <Tab label="Додати авто" />
-          <Tab label="Журнал дій (Логи)" />
+          <Tab label="Додати авто" sx={{ color: 'white' }} />
+          <Tab label="Журнал дій (Логи)" sx={{ color: 'white' }} />
         </Tabs>
       </Box>
 
-      <DialogContent sx={{ bgcolor: '#121212', minHeight: '400px' }}>
-        
+      <DialogContent sx={{ bgcolor: '#121212', minHeight: '450px' }}>
         {message.text && (
             <Alert severity={message.type as any} sx={{ mb: 2 }}>{message.text}</Alert>
         )}
 
-        {/* ВКЛАДКА 1: Форма добавления авто */}
         {tabIndex === 0 && (
-          <Box>
+          <Box sx={{ mt: 1 }}>
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Марка (напр. BMW)" name="markName" value={newCar.markName} onChange={handleChange} /></Grid>
-              <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Модель (напр. X5)" name="modelName" value={newCar.modelName} onChange={handleChange} /></Grid>
+              {/* Блок загрузки фото */}
+              <Grid size={{ xs: 12 }}>
+                <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2, p: 2, border: '1px dashed #333', borderRadius: 2 }}>
+                  <Box 
+                    sx={{ 
+                      width: 120, height: 80, borderRadius: 1, bgcolor: '#1E1E1E', 
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' 
+                    }}
+                  >
+                    {imagePreview ? (
+                      <img src={imagePreview} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <PhotoCamera color="disabled" />
+                    )}
+                  </Box>
+                  <Box>
+                    <input accept="image/*" style={{ display: 'none' }} id="car-photo-upload" type="file" onChange={handleFileChange} />
+                    <label htmlFor="car-photo-upload">
+                      <Button variant="outlined" component="span" startIcon={<PhotoCamera />}>
+                        Обрати фото
+                      </Button>
+                    </label>
+                    <Typography variant="caption" display="block" sx={{ mt: 1, color: 'text.secondary' }}>
+                      {carImage ? carImage.name : "Файл не обрано"}
+                    </Typography>
+                  </Box>
+                </Stack>
+              </Grid>
+
+              <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Марка" name="markName" value={newCar.markName} onChange={handleChange} /></Grid>
+              <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Модель" name="modelName" value={newCar.modelName} onChange={handleChange} /></Grid>
               <Grid size={{ xs: 12, sm: 4 }}><TextField fullWidth type="number" label="Рік" name="year" value={newCar.year} onChange={handleChange} /></Grid>
               <Grid size={{ xs: 12, sm: 4 }}><TextField fullWidth type="number" label="Ціна (USD)" name="priceUSD" value={newCar.priceUSD} onChange={handleChange} /></Grid>
               <Grid size={{ xs: 12, sm: 4 }}><TextField fullWidth type="number" label="Пробіг (тис. км)" name="mileage" value={newCar.mileage} onChange={handleChange} /></Grid>
-              <Grid size={{ xs: 12 }}><TextField fullWidth label="URL Фотографії" name="photoUrl" value={newCar.photoUrl} onChange={handleChange} /></Grid>
               <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Місто" name="city" value={newCar.city} onChange={handleChange} /></Grid>
-              <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Коробка (Автомат/Механіка)" name="transmission" value={newCar.transmission} onChange={handleChange} /></Grid>
+              <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Коробка" name="transmission" value={newCar.transmission} onChange={handleChange} /></Grid>
               
               <Grid size={{ xs: 12 }}>
-                <Button variant="contained" color="success" fullWidth size="large" onClick={handleCreateCar} sx={{ mt: 2 }}>
+                <Button variant="contained" color="success" fullWidth size="large" onClick={handleCreateCar} sx={{ mt: 2, fontWeight: 'bold' }}>
                   Створити лот
                 </Button>
               </Grid>
@@ -92,7 +147,6 @@ export default function AdminModal({ open, onClose }: { open: boolean, onClose: 
           </Box>
         )}
 
-        {/* ВКЛАДКА 2: Логи */}
         {tabIndex === 1 && (
           <Box>
             {logs.length === 0 ? <Typography color="text.secondary">Логів немає</Typography> : (
@@ -101,7 +155,7 @@ export default function AdminModal({ open, onClose }: { open: boolean, onClose: 
                   <Typography variant="caption" color="gray">
                     {new Date(log.timestamp).toLocaleString()} | {log.userEmail}
                   </Typography>
-                  <Typography variant="body2">{log.details}</Typography>
+                  <Typography variant="body2" sx={{ color: 'white' }}>{log.details}</Typography>
                 </Box>
               ))
             )}

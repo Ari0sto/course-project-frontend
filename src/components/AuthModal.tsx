@@ -1,5 +1,10 @@
 import { useState, useContext } from 'react';
-import { Dialog, DialogTitle, DialogContent, TextField, Button, Box, Typography, Alert } from '@mui/material';
+import { 
+  Dialog, DialogTitle, DialogContent, TextField, Button, 
+  Box, Typography, Alert, Avatar, IconButton, Stack 
+} from '@mui/material';
+import PhotoCamera from '@mui/icons-material/PhotoCamera';
+import CloseIcon from '@mui/icons-material/Close';
 import api from '../api/axios';
 import { AuthContext } from '../context/AuthContext';
 
@@ -11,60 +16,126 @@ export default function AuthModal({ open, onClose }: { open: boolean, onClose: (
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
+  // Стейты для аватарки
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+
+  // Обработчик выбора файла
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setAvatarFile(file);
+      // Создаем временную ссылку для предпросмотра картинки
+      setAvatarPreview(URL.createObjectURL(file)); 
+    }
+  };
+
+  const handleClose = () => {
+    setError('');
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    onClose();
+  };
+
   const handleSubmit = async () => {
     setError('');
     try {
       if (isLoginMode) {
-        // Запрос на логин
+        // Логин (JSON)
         const response = await api.post('/auth/login', { email, password });
-        login(response.data.token); // Сохраняем токен в контекст
-        onClose(); // Закрываем модалку
+        login(response.data.token);
+        handleClose();
       } else {
-        // Запрос на регистрацию (по умолчанию регаем как User)
-        await api.post('/auth/register', { email, password, role: 'User' });
-        setIsLoginMode(true); // После успешной реги перекидываем на логин
+        // Регистрация с файлом (Используем FormData вместо JSON)
+        const formData = new FormData();
+        formData.append('email', email);
+        formData.append('password', password);
+        formData.append('role', 'User');
+        
+        if (avatarFile) {
+          formData.append('avatar', avatarFile); // Это поле поймает .NET и отправит в S3
+        }
+
+        // Запрос на регистрацию с заголовком multipart/form-data
+        await api.post('/auth/register', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        
+        setIsLoginMode(true);
+        setAvatarFile(null);
+        setAvatarPreview(null);
         setError('Реєстрація успішна! Тепер увійдіть.');
       }
     } catch (err: any) {
       const data = err.response?.data;
-
-      // 1. Если C# вернул массив ошибок (как при регистрации)
       if (Array.isArray(data)) {
-        // Достаем все описания (description) и склеиваем их в одну строку
-        const errorMessages = data.map((e: any) => e.description).join(' ');
-        setError(errorMessages);
-      } 
-      // 2. Если пришла стандартная ошибка с сообщением
-      else if (data?.message) {
+        setError(data.map((e: any) => e.description).join(' '));
+      } else if (data?.message) {
         setError(data.message);
-      } 
-      // 3. Если пришел просто текст (например, от метода Login)
-      else if (typeof data === 'string') {
+      } else if (typeof data === 'string') {
         setError(data);
-      } 
-      // 4. На крайний случай
-      else {
+      } else {
         setError('Помилка авторизації. Перевірте введені дані.');
       }
     }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>{isLoginMode ? 'Вхід' : 'Реєстрація'}</DialogTitle>
-      <DialogContent>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+    <Dialog open={open} onClose={handleClose} maxWidth="xs" fullWidth>
+      <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Typography variant="h6" fontWeight="bold">
+          {isLoginMode ? 'Вхід' : 'Реєстрація'}
+        </Typography>
+        <IconButton onClick={handleClose} size="small"><CloseIcon /></IconButton>
+      </DialogTitle>
+      
+      <DialogContent dividers>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
           {error && <Alert severity={error.includes('успішна') ? 'success' : 'error'}>{error}</Alert>}
           
+          {/* БЛОК ЗАГРУЗКИ АВАТАРКИ (Только для регистрации) */}
+          {!isLoginMode && (
+            <Stack alignItems="center" spacing={1}>
+              <Box sx={{ position: 'relative' }}>
+                <Avatar 
+                  src={avatarPreview || undefined} 
+                  sx={{ width: 80, height: 80, bgcolor: 'background.paper', border: '2px dashed gray' }}
+                >
+                  {!avatarPreview && <PhotoCamera fontSize="large" color="action" />}
+                </Avatar>
+                
+                {/* Скрытый инпут для файла */}
+                <input
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  id="avatar-upload-file"
+                  type="file"
+                  onChange={handleFileChange}
+                />
+                
+                {/* Кнопка-триггер, которая кликает по скрытому инпуту */}
+                <label htmlFor="avatar-upload-file" style={{ position: 'absolute', bottom: -10, right: -10 }}>
+                  <IconButton color="primary" component="span" sx={{ bgcolor: 'background.paper', boxShadow: 2, '&:hover': { bgcolor: 'background.default' } }}>
+                    <PhotoCamera fontSize="small" />
+                  </IconButton>
+                </label>
+              </Box>
+              <Typography variant="caption" color="text.secondary">
+                {avatarFile ? 'Фото обрано' : 'Завантажте аватар'}
+              </Typography>
+            </Stack>
+          )}
+
           <TextField label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} fullWidth />
           <TextField label="Пароль" type="password" value={password} onChange={e => setPassword(e.target.value)} fullWidth />
           
-          <Button variant="contained" onClick={handleSubmit} fullWidth>
+          <Button variant="contained" size="large" onClick={handleSubmit} fullWidth sx={{ fontWeight: 'bold', mt: 1 }}>
             {isLoginMode ? 'Увійти' : 'Зареєструватися'}
           </Button>
 
-          <Typography variant="body2" textAlign="center" sx={{ cursor: 'pointer', color: 'primary.main' }} onClick={() => { setIsLoginMode(!isLoginMode); setError(''); }}>
-            {isLoginMode ? 'Немає акаунту? Реєстрація' : 'Вже є акаунт? Увійти'}
+          <Typography variant="body2" textAlign="center" sx={{ cursor: 'pointer', color: 'text.secondary', '&:hover': { color: 'primary.main' } }} onClick={() => { setIsLoginMode(!isLoginMode); setError(''); setAvatarPreview(null); setAvatarFile(null); }}>
+            {isLoginMode ? 'Немає акаунту? ' : 'Вже є акаунт? '}
+            <span style={{ fontWeight: 'bold' }}>{isLoginMode ? 'Створити' : 'Увійти'}</span>
           </Typography>
         </Box>
       </DialogContent>
